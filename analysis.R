@@ -87,8 +87,10 @@ d <- raw |>
     raised_bp  = ifelse(is.na(sbp) | is.na(dbp), NA, as.numeric(sbp >= 140 | dbp >= 90)),
     # Step 3: raised total cholesterol (>= 5.0 mmol/L = 193 mg/dL)
     raised_chol = as.numeric(LBXTC * 0.02586 >= 5.0),
-    stratum = paste(wave, SDMVSTRA),     # strata unique across waves
-    psu     = paste(wave, SDMVSTRA, SDMVPSU)
+    # numeric stratum / PSU ids, unique across waves (survey needs numeric strata
+    # for its single-PSU adjustment)
+    stratum = as.integer(factor(paste(wave, SDMVSTRA))),
+    psu     = as.integer(factor(paste(wave, SDMVSTRA, SDMVPSU)))
   )
 
 indicators <- tibble::tribble(
@@ -168,7 +170,7 @@ std <- bind_rows(Map(std_prev, indicators$var, indicators$step)) |>
 compare <- function(var, step, sx) {
   des <- subset(design_for(step), !is.na(get(var)))
   if (sx != "Both sexes") des <- subset(des, sex == sx)
-  m <- svyby(as.formula(paste0("~", var)), ~wave, des, svymean)
+  m <- svyby(as.formula(paste0("~", var)), ~wave, des, svymean, covmat = TRUE)
   dif <- svycontrast(m, c(-1, 1))
   fit <- svyglm(as.formula(paste0(var, " ~ wave + agegrp",
                                   if (sx == "Both sexes") " + sex" else "")),
@@ -190,12 +192,16 @@ cmp <- bind_rows(lapply(seq_len(nrow(indicators)), function(i)
          p = ifelse(p_value < 0.001, "<0.001", sprintf("%.3f", p_value)))
 
 # ---- 7. Data completeness -----------------------------------------------------
+# Missing % among the people eligible for each step: Step 1 among interviewed
+# adults, Step 2/3 among examined adults (MEC weight > 0).
 complete <- d |> filter(in_age) |>
   group_by(wave) |>
-  summarise(adults_18_69 = n(),
-            examined = sum(WTMEC2YR > 0, na.rm = TRUE),
-            across(all_of(indicators$var), ~ round(100 * mean(is.na(.x)), 1),
-                   .names = "pct_missing_{.col}"))
+  summarise(adults_interviewed = n(),
+            adults_examined = sum(WTMEC2YR > 0, na.rm = TRUE),
+            pct_missing_smoker = round(100 * mean(is.na(smoker)), 1),
+            across(c(overweight, raised_bp, raised_chol),
+                   ~ round(100 * mean(is.na(.x[WTMEC2YR > 0])), 1),
+                   .names = "pct_missing_{.col}_examined"))
 
 # ---- 8. Save tables -------------------------------------------------------------
 wide <- by_sex |>
@@ -217,8 +223,8 @@ write.csv(complete, "output/table0_sample_and_missing.csv", row.names = FALSE)
 plt <- by_sex |> filter(sex != "Both sexes") |>
   mutate(label = factor(label, rev(indicators$label)))
 g <- ggplot(plt, aes(x = 100 * p, y = label, colour = wave)) +
-  geom_errorbarh(aes(xmin = 100 * ci_l, xmax = 100 * ci_u),
-                 height = 0.25, position = position_dodge(width = 0.55)) +
+  geom_errorbar(aes(xmin = 100 * ci_l, xmax = 100 * ci_u), orientation = "y",
+                width = 0.25, position = position_dodge(width = 0.55)) +
   geom_point(size = 2.2, position = position_dodge(width = 0.55)) +
   facet_wrap(~sex) +
   scale_colour_manual(values = c("2017-2018" = "#8C8C8C", "2021-2023" = "#1F4E79")) +
