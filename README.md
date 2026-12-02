@@ -109,4 +109,4 @@ Raw files are cached in `data_raw/` (not tracked). Run time is under a minute. P
 Oleksii Sukhoi – research statistician (population health surveys, epidemiology, psychometrics).
 [LinkedIn](https://www.linkedin.com/in/oleksii-sukhoi-4b60161a7/) · [Google Scholar](https://scholar.google.com/citations?user=43OiPK4AAAAJ&hl=en) · [GitHub](https://github.com/alex-sukhoi)
 
-Data: National Center for Health Statistics, National Health and Nutrition Examination Survey (public-use files). License: MIT.
+Data: National Center for Health Statistics, [National Health and Nutrition Examination Survey](https://wwwn.cdc.gov/nchs/nhanes/) (public-use files; see the [August 2021–August 2023 overview and analytic guidelines](https://wwwn.cdc.gov/nchs/nhanes/ContinuousNhanes/OverviewBrief.aspx?Cycle=2021-2023)). License: MIT.
